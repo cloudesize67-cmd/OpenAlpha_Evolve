@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenAlpha_Evolve Test Runner</title>
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --surface: #ffffff;
+    --ink: #1b1d1f;
+    --muted: #5d636a;
+    --line: #d9d7cf;
+    --pass: #1e7b45;
+    --pass-bg: #e3f3e8;
+    --fail: #b3261e;
+    --fail-bg: #fbe6e4;
+    --run: #8a5a00;
+    --run-bg: #fbf0d6;
+    --skip: #5d636a;
+    --skip-bg: #ebeae4;
+    --accent: #0b5cad;
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121315;
+      --surface: #1b1d20;
+      --ink: #ececea;
+      --muted: #9aa0a6;
+      --line: #2e3136;
+      --pass: #6fd49a;
+      --pass-bg: #16301f;
+      --fail: #ff8a80;
+      --fail-bg: #3a1a18;
+      --run: #f3c969;
+      --run-bg: #35290d;
+      --skip: #9aa0a6;
+      --skip-bg: #25272b;
+      --accent: #7db7f5;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121315; --surface: #1b1d20; --ink: #ececea; --muted: #9aa0a6; --line: #2e3136;
+    --pass: #6fd49a; --pass-bg: #16301f; --fail: #ff8a80; --fail-bg: #3a1a18;
+    --run: #f3c969; --run-bg: #35290d; --skip: #9aa0a6; --skip-bg: #25272b; --accent: #7db7f5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.45; }
+  body { padding: 0 16px 64px; max-width: 860px; }
+  header { padding: 20px 0 12px; border-bottom: 2px solid var(--ink); }
+  h1 { font-family: var(--mono); font-size: 1.15rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 0.85rem; font-family: var(--mono); overflow-wrap: anywhere; }
+  h2 { font-family: var(--mono); font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 28px 0 8px; }
+  .note { color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  button, select {
+    font: inherit; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink);
+    background: var(--surface); color: var(--ink); border-radius: 2px; cursor: pointer;
+  }
+  button.primary { background: var(--ink); color: var(--bg); font-weight: 600; }
+  button:disabled { opacity: 0.5; cursor: progress; }
+  button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tally { font-family: var(--mono); font-size: 0.95rem; margin-left: auto; }
+  .banner { border-left: 4px solid var(--run); background: var(--run-bg); padding: 8px 12px; margin: 10px 0; font-size: 0.85rem; display: none; }
+  .banner.show { display: block; }
+  ul.tests { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  li.t { border-bottom: 1px solid var(--line); background: var(--surface); padding: 10px 12px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  .chip { flex: none; font-family: var(--mono); font-size: 0.72rem; font-weight: 700; padding: 2px 7px; min-width: 56px; text-align: center; border-radius: 2px; margin-top: 2px; }
+  .chip.queued { background: var(--skip-bg); color: var(--skip); }
+  .chip.running { background: var(--run-bg); color: var(--run); }
+  .chip.pass { background: var(--pass-bg); color: var(--pass); }
+  .chip.fail { background: var(--fail-bg); color: var(--fail); }
+  .chip.skip { background: var(--skip-bg); color: var(--skip); }
+  .title { font-weight: 600; font-size: 0.95rem; }
+  .mirror { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+  .detail { font-family: var(--mono); font-size: 0.8rem; margin-top: 4px; overflow-wrap: anywhere; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; font-size: 0.8rem; color: var(--accent); min-height: 28px; }
+  pre { margin: 6px 0 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); overflow-x: auto; font-family: var(--mono); font-size: 0.78rem; }
+  .group { border: 1px solid var(--line); background: var(--surface); margin-bottom: 8px; }
+  .group > summary { display: flex; gap: 10px; padding: 10px 12px; color: var(--ink); font-family: var(--mono); font-size: 0.82rem; list-style: none; }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group .count { margin-left: auto; color: var(--pass); font-weight: 700; }
+  .group .count.bad { color: var(--fail); }
+  .rec { display: flex; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 0.76rem; }
+  .rec .ms { margin-left: auto; color: var(--muted); flex: none; }
+  .rec .nm { overflow-wrap: anywhere; }
+  .cmd { font-family: var(--mono); font-size: 0.8rem; background: var(--surface); border: 1px solid var(--line); padding: 8px 12px; margin: 6px 0; overflow-x: auto; white-space: pre; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenAlpha_Evolve / test runner</h1>
+  <div class="sub" id="repoline"></div>
+</header>
+
+<h2>1. Live tests (run in this browser)</h2>
+<p class="note">These re-implement the evaluator's scoring rules (exact-output match, <code>validate()</code> must return exactly <code>True</code>, error and timeout handling) and run them on the Fibonacci example task from <code>app.py</code>. They are not the repo's pytest files; those are in section 2.</p>
+
+<div class="bar">
+  <button class="primary" id="runBtn" type="button">Run live tests</button>
+  <label class="note" style="margin:0">Engine
+    <select id="lang" aria-label="Engine">
+      <option value="python">Python (Pyodide, needs internet)</option>
+      <option value="javascript">JavaScript (works offline)</option>
+    </select>
+  </label>
+  <span class="tally" id="liveTally" aria-live="polite">not run</span>
+</div>
+<div class="banner" id="banner" role="status"></div>
+<ul class="tests" id="liveList"></ul>
+
+<h2>2. Recorded pytest results (not executed here)</h2>
+<p class="note" id="recNote"></p>
+<div id="recorded"></div>
+
+<h2>Re-run the real tests yourself</h2>
+<p class="note">A browser cannot run the repo's pytest files, because they import litellm, Docker and numpy/scipy. In Termux:</p>
+<div class="cmd">cd ~/OpenAlpha_Evolve
+pytest tests/ -v</div>
+
+<script>
+"use strict";
+const RECORDED = {"meta":{"total":51,"passed":51,"failed":0,"commit":"849c41f9ae7fc6ed020ce1a543000aac13f35056","python":"3.13.16","pytest":"9.1.1","ran_at":"2026-10-12"},"tests":[{"file":"test_corpus_seeding.py","cls":"CorpusSeedingTests","name":"test_no_corpus_falls_back_to_all_fresh","status":"passed","ms":9},{"file":"test_corpus_seeding.py","cls":"CorpusSeedingTests","name":"test_population_is_seeded_from_corpus","status":"passed","ms":5},{"file":"test_corpus_seeding.py","cls":"CorpusSeedingTests","name":"test_seeding_disabled_generates_all_fresh","status":"passed","ms":5},{"file":"test_corpus_seeding.py","cls":"CorpusSeedingTests","name":"test_seeds_never_fill_the_whole_population","status":"passed","ms":5},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_directory_target_resolves_word_document","status":"passed","ms":3},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_does_not_merge_across_tracked_change","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_does_not_merge_different_properties","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_does_not_merge_hyperlinks_differing_in_tooltip","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_does_not_merge_hyperlinks_with_different_target","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_dry_run_does_not_write","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_internal_whitespace_needs_no_preserve","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_merges_adjacent_identical_runs","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_merges_adjacent_same_target_hyperlinks","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_merges_anchor_hyperlinks","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_merges_runs_inside_single_hyperlink","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_preserves_edge_whitespace","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_run_between_hyperlinks_is_a_barrier","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"MergeRunsTests","name":"test_run_with_break_is_a_barrier","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"ValidateTests","name":"test_dangling_relationship_detected","status":"passed","ms":3},{"file":"test_docx_pipeline.py","cls":"ValidateTests","name":"test_diff_reports_dropped_part","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"ValidateTests","name":"test_malformed_xml_detected","status":"passed","ms":1},{"file":"test_docx_pipeline.py","cls":"ValidateTests","name":"test_missing_content_type_is_error_and_repairable","status":"passed","ms":3},{"file":"test_docx_pipeline.py","cls":"ValidateTests","name":"test_valid_package_passes","status":"passed","ms":1},{"file":"test_docx_pipeline.py","cls":"ValidateTests","name":"test_zip_slip_entry_rejected","status":"passed","ms":1},{"file":"test_docx_pipeline.py","cls":"RedliningTests","name":"test_tracked_deletion_passes","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"RedliningTests","name":"test_tracked_insertion_passes","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"RedliningTests","name":"test_untracked_edit_is_error","status":"passed","ms":2},{"file":"test_docx_pipeline.py","cls":"RedliningTests","name":"test_wrong_author_is_flagged","status":"passed","ms":2},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_evaluate_program_failed_evaluation_due_to_error","status":"passed","ms":3},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_evaluate_program_failed_evaluation_due_to_incorrect_output","status":"passed","ms":3},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_evaluate_program_successful_evaluation","status":"passed","ms":3},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_evaluate_program_with_failed_validation","status":"passed","ms":3},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_evaluate_program_with_validation_function","status":"passed","ms":3},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_execute_code_safely_docker_error","status":"passed","ms":4},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_execute_code_safely_local_fallback","status":"passed","ms":4},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_execute_code_safely_script_error","status":"passed","ms":4},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_execute_code_safely_success","status":"passed","ms":4},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_execute_code_safely_timeout","status":"passed","ms":6},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_validation_func_returning_error_string_counts_as_failure","status":"passed","ms":2},{"file":"test_evaluator_agent.py","cls":"TestEvaluatorAgentDockerExecution","name":"test_validation_func_returning_truthy_nonbool_counts_as_failure","status":"passed","ms":3},{"file":"test_runtime_regressions.py","cls":"SettingsRegressionTests","name":"test_litellm_env_values_are_coerced","status":"passed","ms":1},{"file":"test_runtime_regressions.py","cls":"CodeGeneratorRegressionTests","name":"test_none_generation_params_are_not_forwarded","status":"passed","ms":2},{"file":"test_runtime_regressions.py","cls":"TaskManagerMainOrderRegressionTests","name":"test_sample_task_is_defined_before_task_manager_uses_it","status":"passed","ms":10},{"file":"test_torsion_filter.py","cls":"BaselineLadderTests","name":"test_baseline_beats_naive_moving_average","status":"passed","ms":89},{"file":"test_torsion_filter.py","cls":"BaselineLadderTests","name":"test_make_trial_is_deterministic","status":"passed","ms":5},{"file":"test_torsion_filter.py","cls":"BaselineLadderTests","name":"test_selftest_cli_passes","status":"passed","ms":1050},{"file":"test_torsion_filter.py","cls":"ScoringTests","name":"test_alternate_candidate_name_is_accepted","status":"passed","ms":86},{"file":"test_torsion_filter.py","cls":"ScoringTests","name":"test_missing_function_hard_fails","status":"passed","ms":1},{"file":"test_torsion_filter.py","cls":"ScoringTests","name":"test_seed_scores_below_baseline","status":"passed","ms":67},{"file":"test_torsion_filter.py","cls":"ScoringTests","name":"test_strong_bandpass_beats_baseline","status":"passed","ms":127},{"file":"test_torsion_filter.py","cls":"ScoringTests","name":"test_wrong_length_output_hard_fails","status":"passed","ms":3}]};
+const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+const TIMEOUT_MS = 3000;
+
+/* ---- the Fibonacci example task, copied from app.py (FIB_EXAMPLES) ---- */
+const FIB_EXAMPLES_TEXT = '[\n    {"input": [0], "output": 0},\n    {"input": [1], "output": 1},\n    {"input": [5], "output": 5},\n    {"input": [10], "output": 55}\n]';
+const FN = "fibonacci";
+
+/* ---- evaluator (JS). Also injected into the worker via toString() ---- */
+function evaluateJS(code, fn, cases) {
+  const fail = (msg) => ({ fatal: msg, correctness: 0, passed: 0, total: cases.length, errors: 0, status: "failed_evaluation", outputs: [] });
+  if (!cases.length) return { correctness: 0.5, passed: 0, total: 0, errors: 0, status: "evaluated", outputs: [] };
+  let f;
+  try { f = new Function(code + "\nreturn typeof " + fn + " === 'function' ? " + fn + " : undefined;")(); }
+  catch (e) { return fail(e.name + ": " + e.message); }
+  if (!f) return fail("function " + fn + " not found");
+  const outputs = []; let errors = 0;
+  cases.forEach((c, i) => {
+    const t = performance.now();
+    try { const out = f(...c.input); outputs.push({ test_case_id: i, output: out, runtime_ms: performance.now() - t, status: "success" }); }
+    catch (e) { errors++; outputs.push({ test_case_id: i, status: "error", error: e.name + ": " + e.message, runtime_ms: performance.now() - t }); }
+  });
+  let passed = 0;
+  cases.forEach((exp, i) => {
+    const d = outputs.find((o) => o.test_case_id === i);
+    if (d && d.status === "success") {
+      if ("validation_func" in exp) {
+        try {
+          const v = new Function(exp.validation_func + "\nreturn typeof validate === 'function' ? validate : undefined;")();
+          if (v && v(d.output) === true) passed++;
+        } catch (e) { /* counts as failure */ }
+      } else if ("output" in exp) {
+        if (JSON.stringify(d.output) === JSON.stringify(exp.output)) passed++;
+      }
+    }
+  });
+  const correctness = passed / cases.length;
+  return { correctness, passed, total: cases.length, errors, status: (errors === 0 && correctness === 1) ? "evaluated" : "failed_evaluation", outputs };
+}
+
+/* ---- evaluator (Python, runs inside Pyodide) ---- */
+const PY_HARNESS = [
+"import json, time",
+"def evaluate_py(code, fn, cases_json):",
+"    cases = json.loads(cases_json)",
+"    def res(**k):",
+"        d = dict(correctness=0.0, passed=0, total=len(cases), errors=0, status='failed_evaluation', outputs=[])",
+"        d.update(k)",
+"        return json.dumps(d, default=repr)",
+"    if not cases:",
+"        return res(correctness=0.5, total=0, status='evaluated')",
+"    try:",
+"        compiled = compile(code, '<candidate>', 'exec')",
+"    except SyntaxError as e:",
+"        return res(fatal='SyntaxError: %s' % e.msg)",
+"    ns = {}",
+"    try:",
+"        exec(compiled, ns)",
+"    except Exception as e:",
+"        return res(fatal='%s: %s' % (type(e).__name__, e))",
+"    f = ns.get(fn)",
+"    if not callable(f):",
+"        return res(fatal='function %s not found' % fn)",
+"    outputs = []",
+"    errors = 0",
+"    for i, c in enumerate(cases):",
+"        t = time.perf_counter()",
+"        try:",
+"            out = f(*c['input'])",
+"            outputs.append({'test_case_id': i, 'output': out, 'runtime_ms': (time.perf_counter() - t) * 1000, 'status': 'success'})",
+"        except Exception as e:",
+"            errors += 1",
+"            outputs.append({'test_case_id': i, 'status': 'error', 'error': '%s: %s' % (type(e).__name__, e), 'runtime_ms': (time.perf_counter() - t) * 1000})",
+"    passed = 0",
+"    for i, exp in enumerate(cases):",
+"        d = next((o for o in outputs if o['test_case_id'] == i), None)",
+"        if d and d['status'] == 'success':",
+"            if 'validation_func' in exp:",
+"                try:",
+"                    vns = {}",
+"                    exec(exp['validation_func'], vns)",
+"                    v = vns.get('validate')",
+"                    if callable(v) and v(d['output']) is True:",
+"                        passed += 1",
+"                except Exception:",
+"                    pass",
+"            elif 'output' in exp and d['output'] == exp['output']:",
+"                passed += 1",
+"    corr = passed / len(cases)",
+"    return res(correctness=corr, passed=passed, errors=errors, status='evaluated' if (errors == 0 and corr == 1.0) else 'failed_evaluation', outputs=outputs)"
+].join("\n");
+
+/* ---- candidate programs, one Python and one JavaScript version each ---- */
+const CANDS = {
+  iter: {
+    label: "iterative fibonacci",
+    python: "def fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a",
+    javascript: "function fibonacci(n) {\n  let a = 0, b = 1;\n  for (let i = 0; i < n; i++) { [a, b] = [b, a + b]; }\n  return a;\n}"
+  },
+  memo: {
+    label: "recursive fibonacci with cache",
+    python: "_c = {0: 0, 1: 1}\ndef fibonacci(n):\n    if n not in _c:\n        _c[n] = fibonacci(n - 1) + fibonacci(n - 2)\n    return _c[n]",
+    javascript: "const _c = new Map([[0, 0], [1, 1]]);\nfunction fibonacci(n) {\n  if (!_c.has(n)) _c.set(n, fibonacci(n - 1) + fibonacci(n - 2));\n  return _c.get(n);\n}"
+  },
+  offByOne: {
+    label: "off-by-one (returns fib(n+1))",
+    python: "def fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n + 1):\n        a, b = b, a + b\n    return a",
+    javascript: "function fibonacci(n) {\n  let a = 0, b = 1;\n  for (let i = 0; i < n + 1; i++) { [a, b] = [b, a + b]; }\n  return a;\n}"
+  },
+  runtimeErr: {
+    label: "raises at runtime",
+    python: "def fibonacci(n):\n    return undefined_name + n",
+    javascript: "function fibonacci(n) {\n  return undefinedName + n;\n}"
+  },
+  syntaxErr: {
+    label: "syntax error",
+    python: "def fibonacci(n)\n    return n",
+    javascript: "function fibonacci(n {\n  return n;\n}"
+  },
+  loop: {
+    label: "infinite loop",
+    python: "def fibonacci(n):\n    while True:\n        pass",
+    javascript: "function fibonacci(n) {\n  while (true) {}\n}"
+  }
+};
+
+const VALID = {
+  isTrue:    { python: "def validate(output):\n    return output == 55",            javascript: "function validate(output) { return output === 55; }" },
+  errString: { python: "def validate(output):\n    return 'expected 56, got %s' % output", javascript: "function validate(output) { return 'expected 56, got ' + output; }" },
+  truthy:    { python: "def validate(output):\n    return 1",                         javascript: "function validate(output) { return 1; }" }
+};
+
+const FIB_CASES = JSON.parse(FIB_EXAMPLES_TEXT);
+const vcase = (key, lang) => [{ input: [10], validation_func: VALID[key][lang] }];
+
+/* ---- the live tests ---- */
+const TESTS = [
+  { id: "L01", title: "Correct iterative solution scores 4/4", mirrors: "test_evaluator_agent.py::test_evaluate_program_successful_evaluation",
+    cand: "iter", cases: () => FIB_CASES,
+    check: (r) => [r.status === "evaluated" && r.passed === 4 && r.total === 4 && r.correctness === 1, `status=${r.status} passed=${r.passed}/${r.total} outputs=[${(r.outputs || []).map(o => o.output).join(", ")}]`] },
+  { id: "L02", title: "Correct recursive-with-cache solution scores 4/4", mirrors: "test_evaluator_agent.py::test_evaluate_program_successful_evaluation",
+    cand: "memo", cases: () => FIB_CASES,
+    check: (r) => [r.status === "evaluated" && r.passed === 4 && r.correctness === 1, `status=${r.status} passed=${r.passed}/${r.total}`] },
+  { id: "L03", title: "Off-by-one candidate scores 1/4 and fails evaluation", mirrors: "test_evaluator_agent.py::test_evaluate_program_failed_evaluation_due_to_incorrect_output",
+    cand: "offByOne", cases: () => FIB_CASES,
+    check: (r) => [r.status === "failed_evaluation" && r.passed === 1 && r.correctness === 0.25, `status=${r.status} passed=${r.passed}/${r.total} correctness=${r.correctness} outputs=[${(r.outputs || []).map(o => o.output).join(", ")}]`] },
+  { id: "L04", title: "Runtime error marks every case as error, score 0", mirrors: "test_evaluator_agent.py::test_evaluate_program_failed_evaluation_due_to_error",
+    cand: "runtimeErr", cases: () => FIB_CASES,
+    check: (r) => [r.status === "failed_evaluation" && r.correctness === 0 && r.errors === 4 && (r.outputs || []).every(o => o.status === "error"), `status=${r.status} errors=${r.errors} first=${(r.outputs && r.outputs[0] && r.outputs[0].error) || "n/a"}`] },
+  { id: "L05", title: "Syntax error is rejected before any case runs", mirrors: "test_evaluator_agent.py::test_execute_code_safely_script_error",
+    cand: "syntaxErr", cases: () => FIB_CASES,
+    check: (r) => [r.status === "failed_evaluation" && r.correctness === 0 && /SyntaxError/.test(r.fatal || ""), `status=${r.status} fatal=${r.fatal || "none"}`] },
+  { id: "L06", title: "validate() returning True passes", mirrors: "test_evaluator_agent.py::test_evaluate_program_with_validation_function",
+    cand: "iter", cases: (lang) => vcase("isTrue", lang),
+    check: (r) => [r.status === "evaluated" && r.passed === 1 && r.correctness === 1, `status=${r.status} passed=${r.passed}/${r.total}`] },
+  { id: "L07", title: "validate() returning an error string counts as failure", mirrors: "test_evaluator_agent.py::test_validation_func_returning_error_string_counts_as_failure",
+    cand: "iter", cases: (lang) => vcase("errString", lang),
+    check: (r) => [r.status === "failed_evaluation" && r.passed === 0 && r.correctness === 0, `status=${r.status} passed=${r.passed}/${r.total}`] },
+  { id: "L08", title: "validate() returning a truthy non-bool counts as failure", mirrors: "test_evaluator_agent.py::test_validation_func_returning_truthy_nonbool_counts_as_failure",
+    cand: "iter", cases: (lang) => vcase("truthy", lang),
+    check: (r) => [r.status === "failed_evaluation" && r.passed === 0 && r.correctness === 0, `status=${r.status} passed=${r.passed}/${r.total}`] },
+  { id: "L09", title: "A task with no test cases gets the default score 0.5", mirrors: "evaluator_agent/agent.py evaluate_program (no-tests path)",
+    cand: "iter", cases: () => [],
+    check: (r) => [r.status === "evaluated" && r.correctness === 0.5 && r.total === 0, `status=${r.status} correctness=${r.correctness}`] },
+  { id: "L10", title: "app.py's Fibonacci example JSON parses to the 4 expected cases", mirrors: "app.py FIB_EXAMPLES", local: true,
+    run: () => {
+      const got = FIB_CASES.map(c => `${c.input[0]}->${c.output}`).join(", ");
+      return { ok: FIB_CASES.length === 4 && got === "0->0, 1->1, 5->5, 10->55", detail: got };
+    } },
+  { id: "L11", title: `Infinite loop is cut off after ${TIMEOUT_MS / 1000}s`, mirrors: "test_evaluator_agent.py::test_execute_code_safely_timeout",
+    cand: "loop", cases: () => FIB_CASES, timeout: true }
+];
+
+/* ---- worker plumbing ---- */
+const workerSrc = [
+  evaluateJS.toString(),
+  "const PY = " + JSON.stringify(PY_HARNESS) + ";",
+  "let py = null;",
+  "self.onmessage = async (e) => {",
+  "  const m = e.data;",
+  "  try {",
+  "    if (m.type === 'init') {",
+  "      if (m.lang === 'python') {",
+  "        importScripts(m.base + 'pyodide.js');",
+  "        py = await loadPyodide({ indexURL: m.base });",
+  "        py.runPython(PY);",
+  "      }",
+  "      self.postMessage({ id: m.id, ok: true });",
+  "    } else {",
+  "      let r;",
+  "      if (m.lang === 'python') r = JSON.parse(py.globals.get('evaluate_py')(m.code, m.fn, JSON.stringify(m.cases)));",
+  "      else r = evaluateJS(m.code, m.fn, m.cases);",
+  "      self.postMessage({ id: m.id, ok: true, result: r });",
+  "    }",
+  "  } catch (err) { self.postMessage({ id: m.id, ok: false, error: String((err && err.message) || err) }); }",
+  "};"
+].join("\n");
+
+let worker = null, ready = false, nextId = 1;
+const pending = new Map();
+
+function killWorker() {
+  if (worker) { try { worker.terminate(); } catch (e) {} }
+  worker = null; ready = false;
+  pending.forEach((p) => clearTimeout(p.timer));
+  pending.clear();
+}
+function spawn() {
+  const url = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+  worker = new Worker(url);
+  worker.onmessage = (e) => {
+    const p = pending.get(e.data.id);
+    if (p) { pending.delete(e.data.id); clearTimeout(p.timer); p.resolve(e.data); }
+  };
+  worker.onerror = (e) => {
+    pending.forEach((p) => { clearTimeout(p.timer); p.resolve({ ok: false, error: e.message || "worker error" }); });
+    pending.clear();
+  };
+}
+function call(msg, timeoutMs) {
+  return new Promise((resolve) => {
+    const id = nextId++;
+    const timer = setTimeout(() => { pending.delete(id); killWorker(); resolve({ timedOut: true }); }, timeoutMs);
+    pending.set(id, { resolve, timer });
+    worker.postMessage(Object.assign({ id }, msg));
+  });
+}
+async function ensureWorker(lang) {
+  if (worker && ready) return;
+  spawn();
+  const r = await call({ type: "init", lang, base: PYODIDE_BASE }, lang === "python" ? 90000 : 5000);
+  if (r.timedOut) throw new Error("engine start timed out");
+  if (!r.ok) throw new Error(r.error || "engine failed to start");
+  ready = true;
+}
+
+/* ---- UI ---- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const state = {};
+window.__results = state;
+
+function renderTest(t, status, detail, lang) {
+  let li = document.getElementById("t-" + t.id);
+  if (!li) { li = document.createElement("li"); li.className = "t"; li.id = "t-" + t.id; $("liveList").appendChild(li); }
+  const label = { queued: "QUEUED", running: "RUNNING", pass: "PASS", fail: "FAIL", skip: "SKIP" }[status];
+  let code = "";
+  if (t.cand) {
+    const src = CANDS[t.cand][lang] || CANDS[t.cand].javascript;
+    code = `<details><summary>candidate: ${esc(CANDS[t.cand].label)}</summary><pre>${esc(src)}</pre></details>`;
+  }
+  li.innerHTML = `<div class="row"><span class="chip ${status}">${label}</span><div><div class="title">${esc(t.id)} ${esc(t.title)}</div><div class="mirror">mirrors ${esc(t.mirrors)}</div>${detail ? `<div class="detail">${esc(detail)}</div>` : ""}${code}</div></div>`;
+}
+function tally() {
+  const v = Object.values(state);
+  const p = v.filter(x => x.status === "pass").length, f = v.filter(x => x.status === "fail").length, s = v.filter(x => x.status === "skip").length;
+  $("liveTally").textContent = `${p} passed, ${f} failed${s ? ", " + s + " skipped" : ""} of ${TESTS.length}`;
+}
+function banner(msg) { const b = $("banner"); b.textContent = msg; b.classList.toggle("show", !!msg); }
+
+async function runLive() {
+  const btn = $("runBtn"); btn.disabled = true;
+  let lang = $("lang").value; banner("");
+  $("liveList").innerHTML = ""; Object.keys(state).forEach(k => delete state[k]);
+  TESTS.forEach(t => { state[t.id] = { status: "queued" }; renderTest(t, "queued", "", lang); });
+  $("liveTally").textContent = "starting engine...";
+
+  let inline = false;
+  try { await ensureWorker(lang); }
+  catch (e) {
+    if (lang === "python") {
+      banner("Python engine could not start (" + e.message + "). Using the JavaScript engine instead; pick Python again once you are online.");
+      killWorker(); lang = "javascript";
+      try { await ensureWorker(lang); } catch (e2) { inline = true; }
+    } else { inline = true; }
+  }
+  if (inline) banner("Web Workers are not available here, so tests run on the page itself and the infinite-loop test is skipped.");
+
+  for (const t of TESTS) {
+    renderTest(t, "running", "", lang); state[t.id] = { status: "running" }; tally();
+    let status, detail;
+    try {
+      if (t.local) {
+        const r = t.run(); status = r.ok ? "pass" : "fail"; detail = r.detail;
+      } else if (t.timeout) {
+        if (inline) { status = "skip"; detail = "needs a Web Worker to terminate a stuck program"; }
+        else {
+          if (!ready) await ensureWorker(lang);
+          const t0 = performance.now();
+          const r = await call({ type: "eval", lang, code: CANDS[t.cand][lang], fn: FN, cases: t.cases(lang) }, TIMEOUT_MS);
+          const took = Math.round(performance.now() - t0);
+          status = r.timedOut ? "pass" : "fail";
+          detail = r.timedOut ? `terminated after ${took} ms (limit ${TIMEOUT_MS} ms)` : "program returned instead of hanging";
+        }
+      } else {
+        let r;
+        if (inline) r = evaluateJS(CANDS[t.cand].javascript, FN, t.cases("javascript"));
+        else {
+          if (!ready) await ensureWorker(lang);
+          const m = await call({ type: "eval", lang, code: CANDS[t.cand][lang], fn: FN, cases: t.cases(lang) }, 20000);
+          if (m.timedOut) throw new Error("evaluation timed out");
+          if (!m.ok) throw new Error(m.error);
+          r = m.result;
+        }
+        const [ok, d] = t.check(r); status = ok ? "pass" : "fail"; detail = d;
+      }
+    } catch (e) { status = "fail"; detail = "harness error: " + e.message; }
+    state[t.id] = { status, detail };
+    renderTest(t, status, detail, lang); tally();
+  }
+  $("liveTally").textContent += `  [engine: ${inline ? "page" : lang}]`;
+  state.__done = true;
+  btn.disabled = false;
+}
+
+/* ---- recorded pytest section ---- */
+function renderRecorded() {
+  if (!RECORDED) { $("recNote").textContent = "No recorded results embedded."; return; }
+  const m = RECORDED.meta;
+  $("repoline").textContent = `cloudesize67-cmd/OpenAlpha_Evolve @ ${m.commit.slice(0, 7)}`;
+  $("recNote").textContent = `Real pytest output captured on ${m.ran_at} (Python ${m.python}, pytest ${m.pytest}, commit ${m.commit.slice(0, 7)}): ${m.passed} of ${m.total} passed, ${m.failed} failed. This is a snapshot, not a live run.`;
+  const byFile = {};
+  RECORDED.tests.forEach((t) => { (byFile[t.file] = byFile[t.file] || []).push(t); });
+  const root = $("recorded");
+  Object.keys(byFile).forEach((file) => {
+    const list = byFile[file], ok = list.filter(t => t.status === "passed").length;
+    const d = document.createElement("details"); d.className = "group";
+    d.innerHTML = `<summary><span>tests/${esc(file)}</span><span class="count ${ok === list.length ? "" : "bad"}">${ok}/${list.length}</span></summary>` +
+      list.map(t => `<div class="rec"><span class="chip ${t.status === "passed" ? "pass" : "fail"}">${t.status === "passed" ? "PASS" : "FAIL"}</span><span class="nm">${esc(t.cls ? t.cls + "::" : "")}${esc(t.name)}</span><span class="ms">${t.ms} ms</span></div>`).join("");
+    root.appendChild(d);
+  });
+}
+
+$("runBtn").addEventListener("click", runLive);
+renderRecorded();
+TESTS.forEach(t => renderTest(t, "queued", "", "javascript"));
+window.runLiveTests = runLive;
+</script>
+</body>
+</html>
