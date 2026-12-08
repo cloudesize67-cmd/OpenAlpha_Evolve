@@ -23,6 +23,10 @@ checkout. Know which one you're touching before you start:
 4. **`scripts/office/` + `scripts/merge_runs.py`** — a small, unrelated `.docx`
    (WordprocessingML) XML-editing toolkit. See `scripts/office/README.md`.
 
+Also present, but not code you'll usually modify: `research/`, `PROJECT_STATE.md`,
+`SPEC.md` and `RESOURCE_PLAN.md` are design and planning notes. Read
+`PROJECT_STATE.md` for the current state of that work.
+
 ## Commands
 
 ### Core evolutionary framework
@@ -40,10 +44,13 @@ python app.py
 # Build the Docker sandbox image used to execute candidate programs
 docker build -t code-evaluator:latest evaluator_agent/
 ```
-Docker must be installed and running — `evaluator_agent/agent.py` shells out to
-`docker run`/`docker stop`/`docker kill` to execute every candidate program in
-an isolated, network-disabled container (`DOCKER_NETWORK_DISABLED`), so there
-is no non-Docker fallback path.
+Docker is the intended execution path — `evaluator_agent/agent.py` shells out to
+`docker run`/`docker stop`/`docker kill` to run each candidate program in an
+isolated, network-disabled container (`DOCKER_NETWORK_DISABLED`). If Docker is
+unavailable, evaluation fails with "Docker is not available and local fallback
+is disabled" unless `ALLOW_LOCAL_EVALUATION_FALLBACK=true` (default `false`),
+which runs candidate code in a plain **unsandboxed** local subprocess. Only
+enable it for trusted code.
 
 ### Tests
 ```bash
@@ -55,6 +62,11 @@ python -m pytest tests/test_evaluator_agent.py::TestClassName::test_name  # sing
 Async tests use stdlib `unittest.IsolatedAsyncioTestCase`, not `pytest-asyncio`
 (not a dependency) — follow that pattern in `tests/test_evaluator_agent.py` /
 `tests/test_corpus_seeding.py` when adding new async tests.
+
+The root `conftest.py` puts the repo root on `sys.path`; without it pytest
+collection fails with `ModuleNotFoundError: No module named 'core'`, so keep it
+at the repo root. `tests/test_runtime_regressions.py` covers earlier runtime
+fixes.
 
 ### `eva/` harness (separate from the above)
 ```bash
@@ -146,6 +158,20 @@ Tasks are normally defined as YAML in `examples/` (see
 `TaskDefinition`. Some example tasks (e.g. `examples/torsion_filter/`) are
 larger, self-contained mini-projects with their own deterministic evaluator,
 seed program, and config — read their local README before modifying.
+
+### Standalone evolution loops and the free-model router
+Not everything goes through `TaskManagerAgent`. `examples/torsion_filter/run_evolution.py`
+and `examples/noesis_coordination/run_evolution.py` are self-contained loops
+that bypass the agent pipeline and LiteLLM. They call `examples/free_engine.py`,
+a stdlib-only (`urllib`) fallback chain over free-tier providers
+(groq, gemini, cerebras, openrouter, github, mistral, local); set
+`FREE_ROUTER_ORDER` to change the order and `FREE_ENGINE_MOCK=1` to run offline.
+`core/free_model_router.py` (`FreeModelRouter`) implements the same idea on top
+of LiteLLM (`acompletion`) and exposes the chosen model string for the core
+agents, and `.env.example` documents the provider keys for both. In these
+loops the deterministic `evaluator*.py` is the only judge of fitness, and seeds,
+evaluator code and reference implementations must never appear in prompts.
+Don't change that when editing them.
 
 ### Configuration
 All tunables live in `config/settings.py`, reading from `.env` via
